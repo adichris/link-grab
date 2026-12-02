@@ -1,0 +1,78 @@
+{% extends 'base.html' %}{% block body %}
+<section class="hero{% if result or error %} hero-compact{% endif %}" x-data="{loading:false, url:'{{ url|escapejs }}', async paste(){try{this.url=(await navigator.clipboard.readText()).trim();this.$refs.u.focus()}catch(e){this.$refs.u.focus()}}}">
+<div class="wrap">
+{% if not result and not error %}<span class="pill"><i class="fa-solid fa-shield-halved" aria-hidden="true"></i> Skips ads and fake download buttons</span>
+<h1>Get the <em>real</em> download link<br>from any page.</h1>
+<p class="sub">Paste a link to a song, video, app or document page. LinkGrab finds the actual files and puts the right one first.</p>{% endif %}
+<form class="search" method="get" action="{% url 'index' %}" role="search" @submit="loading=true">
+<label class="sr-only" for="u">Page address</label>
+<i class="fa-solid fa-link s-ico" aria-hidden="true"></i>
+<input id="u" x-ref="u" name="url" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="Paste a page link, e.g. https://site.com/song-page" x-model="url" value="{{ url }}" required {% if not url %}autofocus{% endif %}>
+<button type="button" class="s-clear" x-show="url" x-cloak @click="url='';$refs.u.focus()" aria-label="Clear"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+<button type="button" class="s-paste" x-show="!url" @click="paste()"><i class="fa-regular fa-clipboard" aria-hidden="true"></i><span>Paste</span></button>
+<button class="s-go" :disabled="loading" :class="{'is-loading':loading}"><span class="spin" aria-hidden="true"></span><span x-text="loading?'Scanning…':'Find files'">Find files</span><i class="fa-solid fa-arrow-right" aria-hidden="true" x-show="!loading"></i></button>
+</form>
+{% if not result and not error %}<ul class="types" aria-label="Supported file types">
+<li class="c-music"><i class="fa-solid fa-music" aria-hidden="true"></i>Music</li><li class="c-video"><i class="fa-solid fa-film" aria-hidden="true"></i>Video</li><li class="c-image"><i class="fa-solid fa-image" aria-hidden="true"></i>Images</li><li class="c-document"><i class="fa-solid fa-file-lines" aria-hidden="true"></i>Documents</li><li class="c-programme"><i class="fa-solid fa-box-open" aria-hidden="true"></i>Apps &amp; programmes</li><li class="c-archive"><i class="fa-solid fa-file-zipper" aria-hidden="true"></i>Archives</li>
+</ul>{% endif %}
+<div class="scanning" x-show="loading" x-cloak role="status"><span></span><span></span><span></span> Reading the page and checking each file…</div>
+</div></section>
+
+<section class="wrap results" x-data="{tab:'all', toast:'', copy(u){navigator.clipboard&&navigator.clipboard.writeText(u).then(()=>{this.toast='Link copied';clearTimeout(this.t);this.t=setTimeout(()=>this.toast='',1600)})}}">
+{% if error %}<div class="alert" role="alert"><i class="fa-solid fa-circle-exclamation" aria-hidden="true"></i><div><strong>Couldn’t read that page</strong><p>{{ error }}</p></div></div>{% endif %}
+
+{% if result %}
+<header class="r-head">
+<div class="r-title"><span class="r-host"><i class="fa-solid fa-globe" aria-hidden="true"></i> {{ result.url|truncatechars:64 }}</span><h2>{{ result.title }}</h2></div>
+<div class="r-stats"><span class="stat"><b>{{ result.count }}</b> file{{ result.count|pluralize }}</span>{% if result.ads %}<span class="stat stat-ok"><i class="fa-solid fa-shield-halved" aria-hidden="true"></i><b>{{ result.ads|length }}</b> ad{{ result.ads|length|pluralize }} blocked</span>{% endif %}</div>
+</header>
+
+{% if result.best %}{% with f=result.best %}
+<article class="best c-{{ f.category }}">
+<div class="best-tag"><i class="fa-solid fa-circle-check" aria-hidden="true"></i> Best match — the real file</div>
+<div class="best-grid">
+<div class="type-ico lg"><i class="fa-solid {% if f.category == 'music' %}fa-music{% elif f.category == 'video' %}fa-film{% elif f.category == 'programme' %}fa-box-open{% elif f.category == 'archive' %}fa-file-zipper{% else %}fa-file-lines{% endif %}" aria-hidden="true"></i></div>
+<div class="best-body"><h3>{{ f.filename }}</h3>
+<div class="badges">{% if f.ext %}<span class="badge">{{ f.ext|upper }}</span>{% endif %}{% if f.size_label %}<span class="badge">{{ f.size_label }}</span>{% endif %}<span class="badge soft"><i class="fa-solid fa-server" aria-hidden="true"></i> {{ f.host }}</span></div>
+{% if f.category == 'music' %}<audio controls preload="none" src="{{ f.url }}"></audio>{% elif f.category == 'video' and f.ext != 'm3u8' %}<video controls preload="none" src="{{ f.url }}"></video>{% endif %}</div>
+<div class="best-acts"><a class="btn btn-primary btn-lg" href="{% url 'download_file' f.token %}" rel="nofollow"><i class="fa-solid fa-arrow-down" aria-hidden="true"></i> Download</a>
+<div class="row"><button type="button" class="btn btn-soft" @click="copy('{{ f.url|escapejs }}')"><i class="fa-regular fa-copy" aria-hidden="true"></i> Copy link</button><a class="btn btn-soft" href="{{ f.url }}" target="_blank" rel="noopener noreferrer nofollow" aria-label="Open original"><i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i></a></div></div>
+</div></article>{% endwith %}
+{% elif not result.count %}<div class="empty"><i class="fa-regular fa-folder-open" aria-hidden="true"></i><h3>No files found on this page</h3><p>The file may be loaded by a script after the page opens, or the site only streams it. Try the page that opens after you click its download button.</p></div>{% endif %}
+
+{% if result.groups %}
+<nav class="tabs" role="tablist" aria-label="Filter by file type">
+<button type="button" role="tab" :aria-selected="tab==='all'" @click="tab='all'">All <span>{{ result.count }}</span></button>
+{% for g in result.groups %}<button type="button" role="tab" class="c-{{ g.key }}" :aria-selected="tab==='{{ g.key }}'" @click="tab='{{ g.key }}'"><i class="fa-solid {{ g.icon }}" aria-hidden="true"></i> {{ g.label }} <span>{{ g.items|length }}</span></button>{% endfor %}
+</nav>
+
+{% for g in result.groups %}
+<section class="group c-{{ g.key }}" x-show="tab==='all' || tab==='{{ g.key }}'">
+<h3 class="g-title"><span class="type-ico sm"><i class="fa-solid {{ g.icon }}" aria-hidden="true"></i></span>{{ g.label }} <span class="g-count">{{ g.items|length }}</span></h3>
+{% if g.key == 'image' %}<div class="thumbs">{% for f in g.items %}
+<figure class="thumb"><img src="{{ f.url }}" alt="{{ f.label|default:f.filename }}" loading="lazy" referrerpolicy="no-referrer">
+<div class="thumb-over"><a class="icon-btn" href="{% url 'download_file' f.token %}" rel="nofollow" aria-label="Download {{ f.filename }}"><i class="fa-solid fa-arrow-down" aria-hidden="true"></i></a><button type="button" class="icon-btn" @click="copy('{{ f.url|escapejs }}')" aria-label="Copy link"><i class="fa-regular fa-copy" aria-hidden="true"></i></button><a class="icon-btn" href="{{ f.url }}" target="_blank" rel="noopener noreferrer nofollow" aria-label="Open full size"><i class="fa-solid fa-expand" aria-hidden="true"></i></a></div>
+<figcaption title="{{ f.filename }}">{{ f.filename|truncatechars:30 }}{% if f.featured %} <span class="badge mini">Cover</span>{% endif %}</figcaption></figure>{% endfor %}</div>
+{% else %}<ul class="files">{% for f in g.items %}
+<li class="file">
+<span class="type-ico"><b>{{ f.ext|default:'link'|upper|truncatechars:5 }}</b></span>
+<div class="f-main"><strong title="{{ f.url }}">{{ f.filename|truncatechars:72 }}</strong>
+<div class="f-meta">{% if f.size_label %}<span>{{ f.size_label }}</span>{% endif %}{% if f.label and f.label != f.filename %}<span>{{ f.label|truncatechars:56 }}</span>{% endif %}{% for r in f.reasons %}<span class="note">{{ r }}</span>{% endfor %}</div></div>
+<div class="f-acts"><button type="button" class="icon-btn" @click="copy('{{ f.url|escapejs }}')" aria-label="Copy link" title="Copy link"><i class="fa-regular fa-copy" aria-hidden="true"></i></button>
+{% if f.stream or g.key == 'page' %}<a class="btn btn-soft btn-sm" href="{{ f.url }}" target="_blank" rel="noopener noreferrer nofollow">Open <i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i></a>
+{% else %}<a class="btn btn-primary btn-sm" href="{% url 'download_file' f.token %}" rel="nofollow"><i class="fa-solid fa-arrow-down" aria-hidden="true"></i><span class="hide-sm"> Download</span></a>{% endif %}</div>
+</li>{% endfor %}</ul>{% endif %}
+</section>{% endfor %}
+{% endif %}
+
+{% if result.ads %}<details class="blocked"><summary><span class="type-ico sm"><i class="fa-solid fa-shield-halved" aria-hidden="true"></i></span> We blocked {{ result.ads|length }} ad or fake download button{{ result.ads|length|pluralize }}<i class="fa-solid fa-chevron-down chev" aria-hidden="true"></i></summary><ul>{% for f in result.ads %}<li><span>{{ f.label|default:f.filename|truncatechars:60 }}</span><span class="muted">{{ f.host }}</span></li>{% endfor %}</ul></details>{% endif %}
+
+{% elif not error %}
+<div class="how" id="how">
+<div class="step"><span class="num">1</span><div><h3>Copy the page link</h3><p>Open the page with the song, video, app or document and copy its address.</p></div></div>
+<div class="step"><span class="num">2</span><div><h3>Paste it here</h3><p>We read the page, skip ad buttons and check each file’s type and size.</p></div></div>
+<div class="step"><span class="num">3</span><div><h3>Tap Download</h3><p>The file saves straight to your phone or computer. No pop-ups, no redirects.</p></div></div>
+</div>{% endif %}
+
+<div class="toast" x-show="toast" x-cloak x-transition role="status"><i class="fa-solid fa-circle-check" aria-hidden="true"></i> <span x-text="toast"></span></div>
+</section>{% endblock %}

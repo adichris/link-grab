@@ -1,0 +1,12 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "linkgrab",
+      "runtimeExecutable": ".venv/Scripts/python.exe",
+      "runtimeArgs": ["manage.py", "runserver", "127.0.0.1:8001", "--noreload"],
+      "env": {"DJANGO_DEBUG": "1"},
+      "port": 8001
+    }
+  ]
+}
