@@ -107,3 +107,14 @@ class ViewTests(TestCase):
     def test_unreachable_page_shows_error(self, open_url):
         open_url.side_effect = lg.GrabError('That website address could not be found.')
         self.assertContains(self.client.get('/', {'url': 'https://nope.invalid/'}), 'could not be found')
+
+
+class CreditsTests(TestCase):
+    def test_footer_credits_hide_email(self):
+        page = self.client.get('/')
+        self.assertContains(page, 'Designed &amp; built by <strong>Adi Chris</strong>')
+        self.assertContains(page, 'https://github.com/adichris/link-grab')
+        self.assertNotContains(page, 'About this project')
+        self.assertNotContains(page, 'adichriz@gmail.com')
+        import base64
+        self.assertContains(page, base64.b64encode('adichriz@gmail.com'[::-1].encode()).decode())

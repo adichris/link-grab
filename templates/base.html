@@ -8,9 +8,22 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer">
 <link rel="stylesheet" href="{% static 'app.css' %}">
+<script>function lgMail(h,subject){var e=atob(h).split('').reverse().join('');location.href='mailto:'+e+(subject?'?subject='+encodeURIComponent(subject):'');return e}</script>
 <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.1/dist/cdn.min.js"></script>
 </head><body>
-<header class="top"><div class="wrap"><a class="brand" href="{% url 'index' %}"><span class="mark"><i class="fa-solid fa-arrow-down" aria-hidden="true"></i></span>LinkGrab</a>{% if result or error %}<a class="gh" href="{% url 'index' %}"><i class="fa-solid fa-plus" aria-hidden="true"></i> New search</a>{% else %}<a class="gh" href="#how">How it works</a>{% endif %}</div></header>
+<header class="top"><div class="wrap"><a class="brand" href="{% url 'index' %}"><span class="mark"><i class="fa-solid fa-arrow-down" aria-hidden="true"></i></span>LinkGrab</a><nav class="top-nav">{% if result or error %}<a class="gh" href="{% url 'index' %}"><i class="fa-solid fa-plus" aria-hidden="true"></i> New search</a>{% else %}<a class="gh hide-sm" href="#how">How it works</a>{% endif %}{% if developer.repo %}<a class="gh gh-icon" href="{{ developer.repo }}" target="_blank" rel="noopener" aria-label="Source code on GitHub" title="Source code on GitHub"><i class="fa-brands fa-github" aria-hidden="true"></i></a>{% endif %}</nav></div></header>
 <main id="main">{% block body %}{% endblock %}</main>
-<footer class="foot"><div class="wrap"><span>LinkGrab · a download link finder</span><span>Only download what you have the right to. Support creators.</span></div></footer>
+<footer class="foot"><div class="wrap">
+<div class="foot-main">
+<div class="credit"><a class="brand sm" href="{% url 'index' %}"><span class="mark"><i class="fa-solid fa-arrow-down" aria-hidden="true"></i></span>LinkGrab</a>
+{% if developer.name %}<p>Designed &amp; built by <strong>{{ developer.name }}</strong></p>{% endif %}</div>
+<div class="socials">
+{% if developer.github %}<a class="icon-btn" href="{{ developer.github }}" target="_blank" rel="noopener me" aria-label="{{ developer.name }} on GitHub" title="GitHub"><i class="fa-brands fa-github" aria-hidden="true"></i></a>{% endif %}
+{% if developer.linkedin %}<a class="icon-btn" href="{{ developer.linkedin }}" target="_blank" rel="noopener me" aria-label="{{ developer.name }} on LinkedIn" title="LinkedIn"><i class="fa-brands fa-linkedin-in" aria-hidden="true"></i></a>{% endif %}
+{% if developer.website %}<a class="icon-btn" href="{{ developer.website }}" target="_blank" rel="noopener me" aria-label="Portfolio website" title="Portfolio"><i class="fa-solid fa-globe" aria-hidden="true"></i></a>{% endif %}
+{% if developer.email_hidden %}<span x-data="{e:''}"><button type="button" class="btn btn-soft btn-sm" @click="e=lgMail('{{ developer.email_hidden }}','Hello from LinkGrab')"><i class="fa-regular fa-envelope" aria-hidden="true"></i> <span x-text="e||'Contact me'">Contact me</span></button></span>{% endif %}
+</div></div>
+<div class="foot-sub"><span>Only download what you have the right to. Support creators.</span>
+<span class="foot-links">{% if developer.repo %}<a href="{{ developer.repo }}" target="_blank" rel="noopener">Source code</a>{% endif %}{% if developer.email_hidden %}<a href="#" @click.prevent="lgMail('{{ developer.email_hidden }}','LinkGrab: report a problem')" x-data>Report a problem</a>{% endif %}<span>© {% now 'Y' %} {{ developer.name|default:'LinkGrab' }}</span></span></div>
+</div></footer>
 </body></html>

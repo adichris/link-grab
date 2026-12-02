@@ -46,7 +46,33 @@ $env:DJANGO_DEBUG='1'; ./.venv/Scripts/python.exe manage.py test
 
 ## Deploy
 
-Works on any host that runs a Docker image or a Python web process (Render, Railway, Fly.io, a VPS).
+Works on any host that runs a Python web process (alwaysdata, PythonAnywhere, a VPS) or a Docker image (Render, Railway, Fly.io).
+
+### With the scripts (SSH hosts such as alwaysdata or a VPS)
+
+First time, on the server:
+
+```bash
+git clone https://github.com/adichris/link-grab.git && cd link-grab
+./scripts/setup.sh linkgrab.example.com
+```
+
+`setup.sh` creates `.venv`, installs packages, and writes a private `.env` with a new secret key, `DJANGO_DEBUG=0`, allowed hosts, CSRF origin and `SITE_URL`. Then it collects static files. It never overwrites values already in `.env`. Then point the site at the app:
+
+- **alwaysdata**: Web › Sites › Add a site › type *Python WSGI*, application path `/home/<account>/link-grab/linkgrab/wsgi.py`, working directory `/home/<account>/link-grab`, virtualenv `/home/<account>/link-grab/.venv`.
+- **Other hosts**: `.venv/bin/gunicorn linkgrab.wsgi --bind 0.0.0.0:8000`.
+
+Every update after that:
+
+```bash
+./scripts/deploy.sh               # pull, install if requirements changed, check, test, collect static, restart, smoke-test
+./scripts/deploy.sh --no-pull     # deploy what's already checked out
+./scripts/deploy.sh --skip-tests  # faster, riskier
+```
+
+`deploy.sh` stops before restarting if `DJANGO_SECRET_KEY` is missing, DEBUG is on, the deploy checks fail or a test fails. For an automatic restart, add `ALWAYSDATA_API_KEY`, `ALWAYSDATA_ACCOUNT` and `ALWAYSDATA_SITE_ID` to `.env`. Otherwise it reminds you to restart from the panel. If `SITE_URL` is set, it then checks that the live home page and stylesheet both return 200. All settings are listed in [`.env.example`](.env.example).
+
+### With Docker
 
 ```bash
 docker build -t linkgrab .
@@ -56,6 +82,7 @@ docker run -p 8000:8000 -e DJANGO_SECRET_KEY=change-me -e DJANGO_ALLOWED_HOSTS=y
 | Variable | Default | Purpose |
 |---|---|---|
 | `DJANGO_SECRET_KEY` | — (required) | Signs download tokens |
+| `DJANGO_DEBUG` | off | Set to `1` only for local development |
 | `DJANGO_ALLOWED_HOSTS` | `localhost,127.0.0.1` | Comma-separated hostnames |
 | `DJANGO_CSRF_TRUSTED_ORIGINS` | — | e.g. `https://your.domain` |
 | `LINK_GRABBER_RATE` | `20` | Look-ups per IP per 10 minutes |
@@ -72,4 +99,10 @@ With more than one worker process, set a shared cache (Redis or Memcached) so ra
 
 ## Responsible use
 
-Only download files you have the right to use. Support artists and creators.
+Only download files you have the right to use. Support artists and creators. To report a problem or ask for a site to be excluded, use **Report a problem** in the app's footer or [open an issue](https://github.com/adichris/link-grab/issues).
+
+## Author
+
+**Adi Chris** · [GitHub @adichris](https://github.com/adichris) · adichriz@gmail.com
+
+The credits in the footer and About section come from settings, so you can change them without editing templates: `DEVELOPER_NAME`, `DEVELOPER_EMAIL`, `DEVELOPER_GITHUB`, `DEVELOPER_LINKEDIN`, `DEVELOPER_WEBSITE` and `PROJECT_REPO`. On the page, the email is stored reversed and base64-encoded. It is decoded only when someone clicks **Contact**, so simple scrapers can't harvest it.
