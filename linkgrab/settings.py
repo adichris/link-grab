@@ -26,7 +26,7 @@ DEBUG = os.environ.get('DJANGO_DEBUG') == '1'  # off unless explicitly turned on
 SECRET_KEY = os.environ.get('DJANGO_SECRET_KEY') or ('dev-only-insecure-key' if DEBUG else '')
 if not SECRET_KEY:
     raise RuntimeError('Set DJANGO_SECRET_KEY (or DJANGO_DEBUG=1 for local development).')
-ALLOWED_HOSTS = [h for h in os.environ.get('DJANGO_ALLOWED_HOSTS', 'localhost,127.0.0.1').split(',') if h]
+ALLOWED_HOSTS = ['localhost','127.0.0.1', "adichriz.alwaysdata.net", *[h for h in os.environ.get('DJANGO_ALLOWED_HOSTS', '').split(',') if h]]
 CSRF_TRUSTED_ORIGINS = [o for o in os.environ.get('DJANGO_CSRF_TRUSTED_ORIGINS', '').split(',') if o]
 
 INSTALLED_APPS = ['django.contrib.staticfiles', 'grabber']
