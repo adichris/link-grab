@@ -118,3 +118,29 @@ class CreditsTests(TestCase):
         self.assertNotContains(page, 'adichriz@gmail.com')
         import base64
         self.assertContains(page, base64.b64encode('adichriz@gmail.com'[::-1].encode()).decode())
+
+
+class UnicodeUrlTests(TestCase):
+    """Regression: a filename with an en dash crashed http.client ('ascii' codec can't encode '\u2013')."""
+
+    def test_clean_url_percent_encodes_non_ascii(self):
+        url = lg.clean_url('https://www.example.com/uploads/Adi Ruler x Ypee – Y3 Guy.mp3?t=é')
+        self.assertEqual(url, 'https://www.example.com/uploads/Adi%20Ruler%20x%20Ypee%20%E2%80%93%20Y3%20Guy.mp3?t=%C3%A9')
+        url.encode('ascii')
+        # Already-encoded links are left alone, and international domains become punycode.
+        self.assertEqual(lg.clean_url(url), url)
+        self.assertEqual(lg.clean_url('http://bücher.example/a'), 'http://xn--bcher-kva.example/a')
+
+    def test_parsed_links_are_ascii_and_readable(self):
+        html = '<a href="/wp-content/uploads/Adi-Ruler-x-Ypee-–-Y3-Guy.mp3">Play</a>'
+        _, links = lg.parse_page(html, 'https://blog.example/listen/x/')
+        self.assertEqual(links[0].url, 'https://blog.example/wp-content/uploads/Adi-Ruler-x-Ypee-%E2%80%93-Y3-Guy.mp3')
+        self.assertEqual(links[0].filename, 'Adi-Ruler-x-Ypee-–-Y3-Guy.mp3')
+
+    @mock.patch.object(lg, 'open_url', side_effect=fake_open)
+    def test_download_of_non_ascii_file_name(self, _):
+        cache.clear()
+        token = lg.signing.dumps(lg.clean_url('https://blog.example/Ypee – Y3.mp3'), salt=lg.TOKEN_SALT, compress=True)
+        response = self.client.get(f'/file/{token}/')
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("filename*=UTF-8''Ypee%20%E2%80%93%20Y3.mp3", response['Content-Disposition'])

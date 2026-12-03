@@ -83,18 +83,38 @@ def _public_address(host):
     return infos[0][4][0]
 
 
+# Characters that may stay as they are in a URL path / query; everything else (spaces, "–", "é"…) is
+# percent-encoded. "%" is kept so links that are already encoded are not encoded twice.
+PATH_SAFE = "/%:@!$&'()*+,;=-._~"
+QUERY_SAFE = PATH_SAFE + '?'
+
+
 def clean_url(raw):
+    """Validate a user or page URL and return it in plain ASCII, ready to send over HTTP."""
     raw = (raw or '').strip()
     if raw and '://' not in raw:
         raw = 'https://' + raw
     parts = urllib.parse.urlsplit(raw)
-    if parts.scheme not in ('http', 'https') or not parts.hostname:
+    if parts.scheme.lower() not in ('http', 'https') or not parts.hostname:
         raise GrabError('Enter a web address starting with http:// or https://.')
     if parts.username or parts.password:
         raise GrabError('Addresses with a username or password are not supported.')
-    if parts.port not in (None, 80, 443, 8080, 8443):
+    try:
+        port = parts.port
+    except ValueError:
+        raise GrabError('That web address has an invalid port.')
+    if port not in (None, 80, 443, 8080, 8443):
         raise GrabError('Only standard web ports are supported.')
-    return urllib.parse.urlunsplit((parts.scheme, parts.netloc.lower(), parts.path or '/', parts.query, ''))
+    try:  # international domain names, e.g. bücher.de -> xn--bcher-kva.de
+        host = parts.hostname.encode('idna').decode('ascii').lower()
+    except UnicodeError:
+        raise GrabError('That website address is not valid.')
+    netloc = f'[{host}]' if ':' in host else host
+    if port:
+        netloc += f':{port}'
+    path = urllib.parse.quote(parts.path or '/', safe=PATH_SAFE)
+    query = urllib.parse.quote(parts.query, safe=QUERY_SAFE)
+    return urllib.parse.urlunsplit((parts.scheme.lower(), netloc, path, query, ''))
 
 
 class _PinnedHTTPSConnection(http.client.HTTPSConnection):
@@ -303,9 +323,13 @@ def _classify(item, base, page_host):
     if not url or url.startswith(('#', 'javascript:', 'mailto:', 'tel:', 'data:', 'blob:', 'about:', 'whatsapp:')):
         return None
     url = urllib.parse.urljoin(base, url)
-    parts = urllib.parse.urlsplit(url)
-    if parts.scheme not in ('http', 'https') or not parts.hostname:
+    if urllib.parse.urlsplit(url).scheme.lower() not in ('http', 'https'):
         return None
+    try:
+        url = clean_url(url)  # ASCII-safe, so "Song – Artist.mp3" works for preview, copy and download
+    except GrabError:
+        return None
+    parts = urllib.parse.urlsplit(url)
     host = parts.hostname.lower()
     filename, ext = _extension(parts.path)
     if ext not in EXTENSIONS:  # e.g. ?file=song.mp3 or download.php?f=x.zip
